@@ -248,28 +248,47 @@
 
   #t h3 {
     margin: 24px 0 10px;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--primary);
+    color: var(--text);
   }
 
   table {
     border-collapse: collapse;
     width: 100%;
     background: var(--surface);
+    color: var(--text);
     border: 1px solid var(--border);
     border-radius: 12px;
-    overflow: hidden;
     box-shadow: var(--shadow);
-    font-size: 0.9rem;
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  table:empty::after {
+    content: "No rows yet.";
+    display: block;
+    padding: 12px 14px;
+    color: var(--muted);
+    font-style: italic;
   }
 
   td,
   th {
     border-bottom: 1px solid var(--border);
-    padding: 9px 12px;
+    padding: 10px 14px;
     text-align: left;
+    vertical-align: top;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  td:first-child {
+    white-space: nowrap;
+    font-weight: 600;
   }
 
   table tr:first-child td {
