@@ -162,7 +162,7 @@ def llm_route(msg: str, s: OpsLedgerState):
 
 def chat(session: str, msg: str):
     s: OpsLedgerState = SESSIONS.setdefault(session, {})
-    if s.get("order_id"):  # a changed request cancels the old pending approval
+    if s.get("order_id"):  
         tools.sql("DELETE FROM approvals WHERE order_id=?", (s["order_id"],))
     if os.getenv("LLM_API_KEY"):
         try:
