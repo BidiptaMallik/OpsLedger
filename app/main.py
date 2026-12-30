@@ -1,8 +1,9 @@
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-
+from typing import Any
 from . import agent, db, tools
+
 
 db.seed()
 app = FastAPI()
@@ -24,12 +25,12 @@ def home():
 
 
 @app.post("/api/chat")
-def chat(b: Chat):
+def chat(b: Chat) -> dict[str, Any]:
     return agent.chat(b.session, b.message[:1000])
 
 
 @app.post("/api/confirm")
-def confirm(b: Confirm):
+def confirm(b: Confirm) -> dict[str, Any]:
     return tools.execute_refund(b.token, b.chaos)
 
 

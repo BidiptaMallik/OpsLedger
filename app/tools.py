@@ -4,7 +4,7 @@ import re
 import time
 import uuid
 from collections import Counter
-
+from typing import Any, Literal
 from . import db, rules
 
 SECTIONS = []
@@ -64,7 +64,7 @@ def search_policy(query):
     ]
 
 
-def lookup_order(order_id):
+def lookup_order(order_id: str) -> dict[str, Any] | None:
     c = db.connect()
     r = c.execute(
         "SELECT o.*, s.status FROM orders o JOIN shipments s ON s.order_id=o.id WHERE o.id=?",
@@ -78,7 +78,10 @@ def lookup_order(order_id):
     return d
 
 
-def check_eligibility(order_id, reason="other"):
+def check_eligibility(
+    order_id: str,
+    reason: Literal["defective", "other"] = "other"
+) -> dict[str, Any] | None:
     o = lookup_order(order_id)
     if not o:
         return None
@@ -130,8 +133,7 @@ def payment(order_id, cents, key, chaos):
         (order_id, cents, key),
     )
 
-
-def execute_refund(token, chaos=False):
+def execute_refund(token: str, chaos: bool = False) -> dict[str, Any]:
     """Runs only from the Confirm button. The token is the idempotency key."""
     c = db.connect()
     a = c.execute("SELECT * FROM approvals WHERE token=?", (token,)).fetchone()

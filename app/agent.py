@@ -4,8 +4,10 @@ import re
 import httpx
 
 from . import tools
+from app.state import OpsLedgerState
 
-SESSIONS = {}
+
+SESSIONS: dict[str, OpsLedgerState] = {}
 
 
 def spec(name, desc, **props):
@@ -38,7 +40,7 @@ SYSTEM = (
 )
 
 
-def run_tool(name, args, s):
+def run_tool(name: str, args: dict, s: OpsLedgerState):
     """Returns (reply, approval, finished). Replies are built by code."""
     if name == "search_policy":
         hits = tools.search_policy(args["query"])
@@ -78,26 +80,39 @@ def run_tool(name, args, s):
     )
 
 
-def offline_route(msg, s):
+
+def offline_route(msg: str, s: OpsLedgerState):
     m = re.search(r"ord-(\w+)", msg, re.I)
     low = msg.lower()
+
+    pending_id = s.get("want", False)
+
     if re.search(r"defect|broken|damaged|faulty", low):
         s["reason"] = "defective"
-    question = "?" in msg and not m
-    if not question and (m or s.get("want") or "refund" in low):
-        s["want"] = True
-        oid = m.group(0) if m else s.get("order_id")
-        if not oid:
+    elif "refund" in low and not pending_id:
+        s["reason"] = "other"
+
+    if m or pending_id or "refund" in low:
+        if not m:
+            s["want"] = True
             return "Which order ID is this for?", None
-        return run_tool(
+
+        s["want"] = False
+
+        result = run_tool(
             "check_eligibility",
-            {"order_id": oid, "reason": s.get("reason", "other")},
+            {
+                "order_id": m.group(0),
+                "reason": s.get("reason", "other"),
+            },
             s,
-        )[:2]
+        )
+        return result[:2]
+
     return run_tool("search_policy", {"query": msg}, s)[:2]
 
 
-def llm_route(msg, s):
+def llm_route(msg: str, s: OpsLedgerState):
     hist = s.setdefault("history", [])
     msgs = [
         {"role": "system", "content": SYSTEM + f" Current order: {s.get('order_id')}."},
@@ -145,8 +160,8 @@ def llm_route(msg, s):
     return "I couldn't finish this, so I've escalated it.", None
 
 
-def chat(session, msg):
-    s = SESSIONS.setdefault(session, {})
+def chat(session: str, msg: str):
+    s: OpsLedgerState = SESSIONS.setdefault(session, {})
     if s.get("order_id"):  # a changed request cancels the old pending approval
         tools.sql("DELETE FROM approvals WHERE order_id=?", (s["order_id"],))
     if os.getenv("LLM_API_KEY"):
