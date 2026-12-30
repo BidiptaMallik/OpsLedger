@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpsLedger</title>
+<style>:root{color-scheme:light dark}body{font:15px system-ui;max-width:780px;margin:auto;padding:16px}button,input{font:inherit;padding:8px 12px}
+#log div{white-space:pre-wrap;margin:8px 0;padding:8px;border-left:3px solid #2a7}#log .u{border-color:#888}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #8884;padding:4px;text-align:left}</style>
+<h1>OpsLedger</h1><label><input type="checkbox" id="chaos"> Chaos Mode</label>
+<p><button data-m="Refund ORD-TIMEOUT">Chaos failure</button> <button data-m="Refund ORD-1003">Conflicting policy</button> <button data-m="Refund ORD-1021">Injection order</button></p>
+<div id="log"></div><form id="f"><input id="m" size="45" placeholder="Ask about a policy or an order" required> <button>Send</button></form>
+<dialog id="d"><p id="q"></p><button id="yes">Confirm refund</button> <button id="no">Cancel</button></dialog><div id="t"></div>
+<script>
+const $=id=>document.getElementById(id),sid=crypto.randomUUID();let token;
+const say=(t,c)=>{const d=document.createElement("div");d.textContent=t;d.className=c||"";$("log").append(d)};
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw 0;return r.json()});
+const fail=()=>say("The request failed. Check the tables, then try again.");
+async function send(m){say(m,"u");const r=await post("/api/chat",{session:sid,message:m}).catch(fail);if(!r)return;say(r.reply);
+ if(r.approval){token=r.approval.token;$("q").textContent=`Refund $${r.approval.amount.toFixed(2)} for ${r.approval.order_id}?`;$("d").showModal()}tables()}
+$("f").onsubmit=e=>{e.preventDefault();send($("m").value);$("m").value=""};
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{if(b.dataset.m.includes("TIMEOUT"))$("chaos").checked=true;send(b.dataset.m)});
+$("no").onclick=()=>$("d").close();
+$("yes").onclick=async()=>{$("d").close();const r=await post("/api/confirm",{token,chaos:$("chaos").checked}).catch(fail);if(r)say([r.message,...r.log].join("\n"));tables()};
+async function tables(){const d=await(await fetch("/api/tables")).json();$("t").replaceChildren(...Object.entries(d).flatMap(([n,rows])=>{
+ const h=document.createElement("h3");h.textContent=n;const t=document.createElement("table");
+ [rows[0]&&Object.keys(rows[0]),...rows.map(Object.values)].filter(Boolean).forEach(r=>{const tr=t.insertRow();r.forEach(v=>tr.insertCell().textContent=v??"")});return[h,t]}))}
+tables();
+</script>
